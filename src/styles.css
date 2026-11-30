@@ -892,6 +892,19 @@ textarea.input {
 .checklist.big label {
   align-items: center;
 }
+.checklist .similar {
+  display: block;
+  color: var(--accent);
+}
+.similar-ask {
+  display: grid;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.similar-ask p {
+  margin: 0;
+}
 .journal li {
   display: flex;
   justify-content: space-between;

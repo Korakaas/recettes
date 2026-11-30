@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AiError, classifyNames } from '../ai'
 import { BUDGETS, DIFFICULTIES, KINDS, SEASONS, TIMES, VEGS } from '../constants'
+import { describeSimilar, findSimilar } from '../duplicates'
 import { useSettings } from '../settings'
 import { useStore } from '../store'
 import { emptyDraft, type Recipe, type RecipeDraft } from '../types'
@@ -26,6 +27,8 @@ export function EditSheet({ id, draft: initial, queue }: Omit<EditOverlay, 't'>)
   const [tagInput, setTagInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
+  /** Question en attente : des recettes ressemblent à celle qu'on enregistre. */
+  const [clash, setClash] = useState<{ list: Recipe[]; goNext: boolean } | null>(null)
 
   const set = (patch: Partial<RecipeDraft>) => setForm((f) => ({ ...f, ...patch }))
 
@@ -86,18 +89,25 @@ export function EditSheet({ id, draft: initial, queue }: Omit<EditOverlay, 't'>)
     }
   }
 
-  async function submit(goNext: boolean) {
+  async function submit(goNext: boolean, confirmed = false) {
     const name = form.name.trim()
     if (!name) {
       ui.toast('Donne un nom à la recette.')
       document.getElementById('f-name')?.focus()
       return
     }
-    const clash = store.recipes.some((r) => r.id !== id && norm(r.name) === norm(name))
-    if (clash) {
-      ui.toast('Une recette porte déjà ce nom.')
-      return
+    // La question n'est posée que pour un nouveau nom : modifier le reste d'une fiche ne redemande rien.
+    if (!confirmed && (!existing || norm(existing.name) !== norm(name))) {
+      const list = findSimilar(
+        name,
+        store.recipes.filter((r) => r.id !== id),
+      )
+      if (list.length) {
+        setClash({ list, goNext })
+        return
+      }
     }
+    setClash(null)
     setBusy(true)
     try {
       const data: RecipeDraft = {
@@ -134,20 +144,43 @@ export function EditSheet({ id, draft: initial, queue }: Omit<EditOverlay, 't'>)
     <Sheet
       title={`${title}${progress}`}
       footer={
-        <>
-          <button type="button" className="btn grow" disabled={busy} onClick={() => submit(false)}>
-            Enregistrer
-          </button>
-          {nextId ? (
-            <button type="button" className="btn ghost" disabled={busy} onClick={() => submit(true)}>
-              Enregistrer et suivante
+        clash ? (
+          <div className="similar-ask" role="alert">
+            <p>
+              Ressemble à {describeSimilar(clash.list)}. {existing ? 'Enregistrer' : 'Ajouter'} quand même ?
+            </p>
+            <div className="row">
+              <button type="button" className="btn grow" disabled={busy} onClick={() => submit(clash.goNext, true)}>
+                {existing ? 'Enregistrer' : 'Ajouter'} quand même
+              </button>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setClash(null)
+                  document.getElementById('f-name')?.focus()
+                }}
+              >
+                Revenir
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="btn grow" disabled={busy} onClick={() => submit(false)}>
+              Enregistrer
             </button>
-          ) : (
-            <button type="button" className="btn ghost" onClick={() => ui.close()}>
-              Annuler
-            </button>
-          )}
-        </>
+            {nextId ? (
+              <button type="button" className="btn ghost" disabled={busy} onClick={() => submit(true)}>
+                Enregistrer et suivante
+              </button>
+            ) : (
+              <button type="button" className="btn ghost" onClick={() => ui.close()}>
+                Annuler
+              </button>
+            )}
+          </>
+        )
       }
     >
       <form
@@ -163,7 +196,10 @@ export function EditSheet({ id, draft: initial, queue }: Omit<EditOverlay, 't'>)
             className="input big"
             value={form.name}
             placeholder="Gratin dauphinois"
-            onChange={(e) => set({ name: e.target.value })}
+            onChange={(e) => {
+              set({ name: e.target.value })
+              setClash(null)
+            }}
           />
         </Field>
 

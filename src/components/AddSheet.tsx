@@ -9,6 +9,7 @@ import {
 } from '../ai'
 import { classifyRecipes } from '../autoclass'
 import { KINDS, labelOf } from '../constants'
+import { describeSimilar, flagBatch, type Named } from '../duplicates'
 import { useSettings } from '../settings'
 import { useStore } from '../store'
 import { emptyDraft, normalizeRecipe, type Recipe, type RecipeDraft } from '../types'
@@ -87,17 +88,24 @@ export function AddSheet() {
   const [files, setFiles] = useState<File[]>([])
   const [toTry, setToTry] = useState(false)
   const [classify, setClassify] = useState(true)
-  const [preview, setPreview] = useState<Draft[] | null>(null)
+  /** `similar[i]` : ce qui ressemble à la ligne i. Calculé à l'ouverture, pour ne pas bouger pendant l'ajout. */
+  const [preview, setPreview] = useState<{ drafts: Draft[]; similar: Named[][]; fromList: boolean } | null>(null)
   const [picked, setPicked] = useState<Record<number, boolean>>({})
 
   const hasKey = !!settings.apiKey
-  const existingNames = new Set(store.recipes.map((r) => norm(r.name)))
 
   function go(m: Mode) {
     setMode(m)
     setError('')
     setPreview(null)
     setToTry(m === 'url')
+  }
+
+  /** Liste à cocher avant l'ajout. Les recettes qui ressemblent à une autre sont décochées. */
+  function showPreview(drafts: Draft[], fromList = false) {
+    const similar = flagBatch(drafts, store.recipes)
+    setPreview({ drafts, similar, fromList })
+    setPicked(Object.fromEntries(drafts.map((_, i) => [i, !similar[i].length])))
   }
 
   /** Une seule recette lue : on l'ouvre dans le formulaire pour la relire. Plusieurs : on les liste. */
@@ -111,8 +119,7 @@ export function AddSheet() {
       ui.replace({ t: 'edit', draft: { ...d, toTry, auto: true } })
       return
     }
-    setPreview(res.drafts)
-    setPicked(Object.fromEntries(res.drafts.map((_, i) => [i, true])))
+    showPreview(res.drafts)
   }
 
   async function runAi(fn: () => Promise<Extracted>, label: string) {
@@ -171,15 +178,10 @@ export function AddSheet() {
   }
 
   async function saveMany(drafts: Draft[], withClassify: boolean) {
-    const fresh = drafts.filter((d) => !existingNames.has(norm(d.name)))
-    const skipped = drafts.length - fresh.length
-    if (!fresh.length) {
-      setError('Ces recettes existent déjà.')
-      return
-    }
+    setError('')
     setBusy('Ajout en cours…')
     try {
-      const payload = fresh.map((d) => ({ ...d, toTry: toTry || d.toTry === true }))
+      const payload = drafts.map((d) => ({ ...d, toTry: toTry || d.toTry === true }))
       const ids = await store.addMany(payload)
       let note = ''
       if (withClassify && hasKey) {
@@ -202,7 +204,7 @@ export function AddSheet() {
       }
       ui.close()
       ui.toast(
-        `${ids.length} recette${ids.length > 1 ? 's ajoutées' : ' ajoutée'}${skipped ? ` (${skipped} déjà présente${skipped > 1 ? 's' : ''})` : ''}.${note}`,
+        `${ids.length} recette${ids.length > 1 ? 's ajoutées' : ' ajoutée'}.${note}`,
       )
     } catch {
       setBusy('')
@@ -214,8 +216,7 @@ export function AddSheet() {
     setError('')
     try {
       const drafts = parseCoded(codedText)
-      setPreview(drafts)
-      setPicked(Object.fromEntries(drafts.map((_, i) => [i, true])))
+      showPreview(drafts)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lecture impossible.')
     }
@@ -226,18 +227,32 @@ export function AddSheet() {
   }
 
   const names = parseNames(listText)
-  const newNames = names.filter((n) => !existingNames.has(norm(n.name)))
+
+  /** Liste de noms : ajout direct, sauf si un plat ressemble à un autre. */
+  function submitList() {
+    if (flagBatch(names, store.recipes).some((s) => s.length)) showPreview(names, true)
+    else void saveMany(names, classify)
+  }
 
   let body: ReactNode
   if (preview) {
-    const selected = preview.filter((_, i) => picked[i])
+    const { drafts, similar, fromList } = preview
+    const selected = drafts.filter((_, i) => picked[i])
+    const flagged = similar.filter((s) => s.length).length
     body = (
       <>
         <p className="muted">
-          {preview.length} recette{preview.length > 1 ? 's' : ''} trouvée{preview.length > 1 ? 's' : ''}. Décoche celles à ne pas garder.
+          {drafts.length} recette{drafts.length > 1 ? 's' : ''} trouvée{drafts.length > 1 ? 's' : ''}. Décoche celles à ne pas garder.
         </p>
+        {flagged ? (
+          <div className="notice plain">
+            {flagged > 1
+              ? `${flagged} recettes ressemblent à d’autres : elles sont décochées. Coche celles à ajouter quand même.`
+              : '1 recette ressemble à une autre : elle est décochée. Coche-la pour l’ajouter quand même.'}
+          </div>
+        ) : null}
         <ul className="checklist big">
-          {preview.map((d, i) => (
+          {drafts.map((d, i) => (
             <li key={i}>
               <label>
                 <input
@@ -248,7 +263,7 @@ export function AddSheet() {
                 <span>
                   {d.name}
                   {d.kind ? <small className="muted"> · {labelOf(KINDS, d.kind)}</small> : null}
-                  {existingNames.has(norm(d.name)) ? <small className="muted"> · déjà dans le carnet</small> : null}
+                  {similar[i].length ? <small className="similar">Ressemble à {describeSimilar(similar[i])}</small> : null}
                 </span>
               </label>
             </li>
@@ -264,9 +279,11 @@ export function AddSheet() {
             type="button"
             className="btn"
             disabled={!selected.length || !!busy}
-            onClick={() => saveMany(selected.map((d) => ({ ...d, auto: !!d.kind })), false)}
+            onClick={() =>
+              fromList ? saveMany(selected, classify) : saveMany(selected.map((d) => ({ ...d, auto: !!d.kind })), false)
+            }
           >
-            {busy || `Ajouter ${selected.length} recette${selected.length > 1 ? 's' : ''}`}
+            {busy || (selected.length ? `Ajouter ${selected.length} recette${selected.length > 1 ? 's' : ''}` : 'Ajouter')}
           </button>
           <button type="button" className="btn ghost" onClick={() => setPreview(null)}>
             Retour
@@ -466,17 +483,12 @@ export function AddSheet() {
               <button
                 type="button"
                 className="btn"
-                disabled={!newNames.length || !!busy}
-                onClick={() => saveMany(newNames, classify)}
+                disabled={!names.length || !!busy}
+                onClick={submitList}
               >
                 {busy ||
-                  (newNames.length
-                    ? `Ajouter ${newNames.length} recette${newNames.length > 1 ? 's' : ''}`
-                    : 'Ajouter')}
+                  (names.length ? `Ajouter ${names.length} recette${names.length > 1 ? 's' : ''}` : 'Ajouter')}
               </button>
-              {names.length > newNames.length ? (
-                <span className="muted">{names.length - newNames.length} déjà dans le carnet</span>
-              ) : null}
             </div>
           </>
         ) : null}
