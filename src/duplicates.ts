@@ -18,11 +18,26 @@ const SMALL_WORDS = new Set(['a', 'au', 'aux', 'avec', 'd', 'de', 'des', 'du', '
 /** En dessous, une lettre d'écart donne souvent un autre mot (crème, crêpe). */
 const TYPO_MIN_LENGTH = 6
 
-function words(name: string): string[] {
-  return norm(name)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w && !SMALL_WORDS.has(w))
-    .map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w))
+interface Prepared {
+  key: string
+  words: string[]
+}
+
+/** Chaque nom n'est découpé qu'une fois : un gros lot compare des centaines de milliers de paires. */
+const cache = new Map<string, Prepared>()
+
+function prepare(name: string): Prepared {
+  let p = cache.get(name)
+  if (!p) {
+    const key = norm(name)
+    const words = key
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w && !SMALL_WORDS.has(w))
+      .map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w))
+    p = { key, words }
+    cache.set(name, p)
+  }
+  return p
 }
 
 /** Vrai si une seule lettre est ajoutée, retirée, changée, ou deux lettres voisines inversées. */
@@ -51,10 +66,9 @@ function leftovers(a: string[], b: string[]): [string[], string[]] {
 }
 
 export function similarity(a: string, b: string): Similarity | null {
-  const na = norm(a)
-  if (na && na === norm(b)) return 'same'
-  const wa = words(a)
-  const wb = words(b)
+  const { key: ka, words: wa } = prepare(a)
+  const { key: kb, words: wb } = prepare(b)
+  if (ka && ka === kb) return 'same'
   // Un nom fait seulement de symboles ou de petits mots ne ressemble qu'à lui-même.
   if (!wa.length || !wb.length) return null
   const [restA, restB] = leftovers(wa, wb)
