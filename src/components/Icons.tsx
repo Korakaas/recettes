@@ -84,3 +84,13 @@ export const IconClose = () => (
     <path d="M6 6l12 12M18 6L6 18" />
   </Svg>
 )
+export const IconWeekAdd = () => (
+  <Svg>
+    <path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7M12 13v5M9.5 15.5h5" />
+  </Svg>
+)
+export const IconWeekDone = () => (
+  <Svg>
+    <path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7M9 15.3l2.2 2.2 3.8-4" />
+  </Svg>
+)

@@ -1,7 +1,9 @@
 import { KINDS, SEASONS, TIMES, labelOf } from '../constants'
+import { useStore } from '../store'
 import type { Recipe } from '../types'
+import { useUi } from '../ui'
 import { ago, lastMade } from '../util'
-import { IconRefresh } from './Icons'
+import { IconRefresh, IconWeekAdd, IconWeekDone } from './Icons'
 
 interface Props {
   recipe: Recipe
@@ -11,11 +13,14 @@ interface Props {
 
 /** Une fiche de la liste : on y lit d'un coup d'œil de quoi il s'agit et quand on l'a faite. */
 export function RecipeCard({ recipe: r, onOpen, onSwap }: Props) {
+  const { patch } = useStore()
+  const ui = useUi()
+  const chosen = r.weekAt > 0
   const last = lastMade(r)
   const meta = [labelOf(KINDS, r.kind), r.time ? labelOf(TIMES, r.time) : '', r.cuisine].filter(Boolean).join(' · ')
   const seasons = r.seasons.filter((s) => s !== 'toute')
   return (
-    <article className="card">
+    <article className={`card${chosen ? ' chosen' : ''}`}>
       <button type="button" className="card-main" onClick={onOpen}>
         <span className="card-name">{r.name}</span>
         <span className={`card-meta${meta ? '' : ' faint'}`}>{meta || 'À classer'}</span>
@@ -42,8 +47,20 @@ export function RecipeCard({ recipe: r, onOpen, onSwap }: Props) {
           {r.auto ? <span className="auto">Classement proposé</span> : null}
         </span>
       </button>
+      <button
+        type="button"
+        className="card-btn week-toggle"
+        aria-pressed={chosen}
+        aria-label={chosen ? `Retirer ${r.name} de la semaine` : `Choisir ${r.name} pour la semaine`}
+        onClick={() => {
+          // Sans attendre : hors ligne, l'écriture n'est confirmée qu'au retour du réseau.
+          patch(r.id, { weekAt: chosen ? 0 : Date.now() }).catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
+        }}
+      >
+        {chosen ? <IconWeekDone /> : <IconWeekAdd />}
+      </button>
       {onSwap ? (
-        <button type="button" className="swap" onClick={onSwap} aria-label={`Une autre idée à la place de ${r.name}`}>
+        <button type="button" className="card-btn swap" onClick={onSwap} aria-label={`Une autre idée à la place de ${r.name}`}>
           <IconRefresh />
         </button>
       ) : null}
