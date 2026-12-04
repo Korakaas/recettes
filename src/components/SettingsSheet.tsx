@@ -13,6 +13,9 @@ const THEMES: { id: Theme; label: string }[] = [
   { id: 'dark', label: 'Sombre' },
 ]
 
+const BUILT = new Date(__BUILD_DATE__)
+const VERSION = `Version ${__APP_VERSION__}, publiée le ${BUILT.toLocaleDateString('fr-FR')} à ${BUILT.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+
 export function SettingsSheet() {
   const { settings, update } = useSettings()
   const store = useStore()
@@ -141,6 +144,8 @@ export function SettingsSheet() {
           </div>
         ) : null}
       </section>
+
+      <p className="muted">{VERSION}</p>
     </Sheet>
   )
 }

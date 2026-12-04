@@ -1,11 +1,17 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json'
 
 // base './' : l'appli peut être hébergée à la racine ou dans un sous-dossier
 // (ex. GitHub Pages : https://<user>.github.io/recettes/).
 export default defineConfig({
   base: './',
+  // Affichées dans les réglages pour vérifier que le téléphone a la dernière version.
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     VitePWA({
