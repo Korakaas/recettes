@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react'
 import { AddSheet } from './components/AddSheet'
 import { EditSheet } from './components/EditSheet'
-import { IconBook, IconBookmark, IconChart, IconGear, IconIdeas, IconPlus } from './components/Icons'
+import { IconBook, IconBookmark, IconChart, IconGear, IconIdeas, IconPlus, IconWeekDone } from './components/Icons'
 import { Login } from './components/Login'
 import { LogSheet } from './components/LogSheet'
 import { RecipeSheet } from './components/RecipeSheet'
@@ -10,14 +10,16 @@ import { TimerDock } from './components/TimerDock'
 import { Ideas } from './pages/Ideas'
 import { Library } from './pages/Library'
 import { StatsPage } from './pages/StatsPage'
+import { Week } from './pages/Week'
 import { SettingsProvider } from './settings'
 import { StoreProvider, useStore } from './store'
 import { UiProvider, useUi, type Overlay } from './ui'
 
-type Tab = 'ideas' | 'all' | 'try' | 'stats'
+type Tab = 'ideas' | 'week' | 'all' | 'try' | 'stats'
 
 const TABS: { id: Tab; label: string; icon: ReactElement }[] = [
   { id: 'ideas', label: 'Idées', icon: <IconIdeas /> },
+  { id: 'week', label: 'Semaine', icon: <IconWeekDone /> },
   { id: 'all', label: 'Recettes', icon: <IconBook /> },
   { id: 'try', label: 'À tester', icon: <IconBookmark /> },
   { id: 'stats', label: 'Stats', icon: <IconChart /> },
@@ -69,6 +71,9 @@ function Shell() {
         <div hidden={tab !== 'ideas'}>
           <Ideas />
         </div>
+        <div hidden={tab !== 'week'}>
+          <Week />
+        </div>
         <div hidden={tab !== 'all'}>
           <Library scope="all" />
         </div>
@@ -79,7 +84,7 @@ function Shell() {
           <StatsPage />
         </div>
 
-        {tab !== 'stats' ? (
+        {tab !== 'stats' && tab !== 'week' ? (
           <button type="button" className="fab" aria-label="Ajouter des recettes" onClick={() => ui.open({ t: 'add' })}>
             <IconPlus />
           </button>

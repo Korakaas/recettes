@@ -272,7 +272,7 @@ a {
   right: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--card);
   border-top: 1px solid var(--line);
   padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
@@ -688,25 +688,21 @@ textarea.input {
 }
 
 /* ───── Cette semaine ───── */
-.week {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 12px 8px 6px 12px;
+.week-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 0 12px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: var(--shadow);
 }
-.week-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
 .week-list li {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.week-list li + li {
   border-top: 1px dashed var(--line);
 }
 .week-check {
