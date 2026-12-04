@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { useUi } from '../ui'
 import { ago, formatDay, lastMade } from '../util'
 import { Stars } from './Bits'
-import { IconTimer } from './Icons'
+import { IconTimer, IconWeekAdd, IconWeekDone } from './Icons'
 import { Sheet } from './Sheet'
 
 /** Garde l'écran allumé tant que la fiche est en mode cuisine. */
@@ -157,6 +157,16 @@ export function RecipeSheet({ id }: { id: string }) {
                 : 'Jamais notée comme faite'}
           </span>
         </div>
+        <button
+          type="button"
+          className="btn ghost small week-btn"
+          aria-pressed={r.weekAt > 0}
+          onClick={() => {
+            patch(id, { weekAt: r.weekAt > 0 ? 0 : Date.now() }).catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
+          }}
+        >
+          {r.weekAt > 0 ? <IconWeekDone /> : <IconWeekAdd />} Cette semaine
+        </button>
       </div>
 
       {ingredients.length ? (

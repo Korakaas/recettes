@@ -162,7 +162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const r = ref.current.find((x) => x.id === id)
       if (!r) return
       const journal = [...r.journal, entry].sort((a, b) => (a.date < b.date ? -1 : 1))
-      await patch(id, { journal, rating: entry.rating ?? r.rating, toTry: false })
+      await patch(id, { journal, rating: entry.rating ?? r.rating, toTry: false, weekAt: 0 })
     },
     [patch],
   )

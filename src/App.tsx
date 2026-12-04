@@ -114,6 +114,11 @@ function Shell() {
       {ui.toastMsg ? (
         <div className="toast" role="status">
           {ui.toastMsg}
+          {ui.toastAction ? (
+            <button type="button" className="toast-action" onClick={ui.toastAction.run}>
+              {ui.toastAction.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

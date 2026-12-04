@@ -18,6 +18,11 @@ export type Overlay =
   | { t: 'log'; id: string }
   | { t: 'settings' }
 
+export interface ToastAction {
+  label: string
+  run(): void
+}
+
 export interface TimerItem {
   id: number
   label: string
@@ -30,8 +35,9 @@ interface Ui {
   open(o: Overlay): void
   close(n?: number): void
   replace(o: Overlay): void
-  toast(msg: string): void
+  toast(msg: string, action?: ToastAction): void
   toastMsg: string
+  toastAction: ToastAction | null
   timers: TimerItem[]
   startTimer(label: string, seconds: number): void
   addToTimer(id: number, seconds: number): void
@@ -44,6 +50,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<Overlay[]>([])
   const stackRef = useRef<Overlay[]>([])
   const [toastMsg, setToastMsg] = useState('')
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null)
   const toastTimer = useRef<number>(0)
   const [timers, setTimers] = useState<TimerItem[]>([])
   const nextTimer = useRef(1)
@@ -95,10 +102,26 @@ export function UiProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const toast = useCallback((msg: string) => {
+  const toast = useCallback((msg: string, action?: ToastAction) => {
+    const hide = () => {
+      setToastMsg('')
+      setToastAction(null)
+    }
     setToastMsg(msg)
+    setToastAction(
+      action
+        ? {
+            label: action.label,
+            run: () => {
+              hide()
+              action.run()
+            },
+          }
+        : null,
+    )
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToastMsg(''), 3600)
+    // Plus long quand il y a un bouton : le temps de le toucher.
+    toastTimer.current = window.setTimeout(hide, action ? 7000 : 3600)
   }, [])
 
   const beep = useCallback(() => {
@@ -159,8 +182,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   }, [hasRunning, beep])
 
   const value = useMemo<Ui>(
-    () => ({ stack, open, close, replace, toast, toastMsg, timers, startTimer, addToTimer, stopTimer }),
-    [stack, open, close, replace, toast, toastMsg, timers, startTimer, addToTimer, stopTimer],
+    () => ({ stack, open, close, replace, toast, toastMsg, toastAction, timers, startTimer, addToTimer, stopTimer }),
+    [stack, open, close, replace, toast, toastMsg, toastAction, timers, startTimer, addToTimer, stopTimer],
   )
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>
 }

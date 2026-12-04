@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RecipeCard } from '../components/RecipeCard'
+import { WeekList } from '../components/WeekList'
 import { SEASONS, labelOf } from '../constants'
 import { fridgeSearch, IDEA_KINDS, pickIdeas, type IdeaKind } from '../ideas'
 import { useStore } from '../store'
@@ -57,6 +58,8 @@ export function Ideas() {
 
   return (
     <div className="page">
+      <WeekList />
+
       <header className="ideas-head">
         <p className="date">{date}</p>
         <h1 className="page-title">Idées du jour</h1>

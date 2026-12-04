@@ -43,6 +43,8 @@ export interface Recipe {
   notes: string
   source: string
   journal: LogEntry[]
+  /** Moment où la recette a été choisie pour la semaine ; 0 = pas choisie. */
+  weekAt: number
   createdAt: number
   updatedAt: number
 }
@@ -72,6 +74,7 @@ export function emptyDraft(): RecipeDraft {
     notes: '',
     source: '',
     journal: [],
+    weekAt: 0,
   }
 }
 
@@ -127,6 +130,7 @@ export function normalizeRecipe(id: string, raw: Record<string, unknown>): Recip
     notes: str(raw.notes),
     source: str(raw.source),
     journal,
+    weekAt: Number(raw.weekAt) || 0,
     createdAt: Number(raw.createdAt) || 0,
     updatedAt: Number(raw.updatedAt) || 0,
   }
