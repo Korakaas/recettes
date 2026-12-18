@@ -13,7 +13,7 @@ interface Props {
 
 /** Une fiche de la liste : on y lit d'un coup d'œil de quoi il s'agit et quand on l'a faite. */
 export function RecipeCard({ recipe: r, onOpen, onSwap }: Props) {
-  const { patch } = useStore()
+  const { addToWeek, removeFromWeek } = useStore()
   const ui = useUi()
   const chosen = r.weekAt > 0
   const last = lastMade(r)
@@ -54,7 +54,8 @@ export function RecipeCard({ recipe: r, onOpen, onSwap }: Props) {
         aria-label={chosen ? `Retirer ${r.name} de la semaine` : `Choisir ${r.name} pour la semaine`}
         onClick={() => {
           // Sans attendre : hors ligne, l'écriture n'est confirmée qu'au retour du réseau.
-          patch(r.id, { weekAt: chosen ? 0 : Date.now() }).catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
+          const run = chosen ? removeFromWeek([r.id]) : addToWeek([{ id: r.id }])
+          run.catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
         }}
       >
         {chosen ? <IconWeekDone /> : <IconWeekAdd />}

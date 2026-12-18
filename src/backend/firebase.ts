@@ -18,7 +18,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { normalizeRecipe } from '../types'
+import { normalizeRecipe, normalizeShopping, type ShoppingOp } from '../types'
 import type { Backend, RecipeData } from './types'
 
 // Ces valeurs ne sont pas secrètes : l'accès aux données est protégé par les règles Firestore
@@ -33,6 +33,7 @@ const firebaseConfig = {
 }
 
 const COLLECTION = 'recipes'
+const SHOPPING = 'shopping'
 const BATCH_SIZE = 400
 
 function chunks<T>(items: T[]): T[][] {
@@ -51,6 +52,7 @@ export function createFirebaseBackend(): Backend {
     ignoreUndefinedProperties: true,
   })
   const col = collection(db, COLLECTION)
+  const shopCol = collection(db, SHOPPING)
 
   return {
     mode: 'firebase',
@@ -95,6 +97,26 @@ export function createFirebaseBackend(): Backend {
       for (const part of chunks(items)) {
         const batch = writeBatch(db)
         for (const it of part) batch.update(doc(col, it.id), it.patch as Record<string, unknown>)
+        await batch.commit()
+      }
+    },
+    subscribeShopping(cb, onError) {
+      return onSnapshot(
+        shopCol,
+        (snap) => {
+          cb(snap.docs.map((d) => normalizeShopping(d.id, d.data())).filter((i) => i.text))
+        },
+        (e) => onError({ code: e.code, message: e.message }),
+      )
+    },
+    async shoppingBatch(ops: ShoppingOp[]) {
+      for (const part of chunks(ops)) {
+        const batch = writeBatch(db)
+        for (const o of part) {
+          if (o.op === 'set') batch.set(doc(shopCol, o.id), o.data)
+          else if (o.op === 'merge') batch.update(doc(shopCol, o.id), o.patch as Record<string, unknown>)
+          else batch.delete(doc(shopCol, o.id))
+        }
         await batch.commit()
       }
     },

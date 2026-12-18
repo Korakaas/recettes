@@ -11,9 +11,14 @@ import {
 import { createDemoBackend } from './backend/demo'
 import { createFirebaseBackend } from './backend/firebase'
 import type { Backend, RecipeData } from './backend/types'
-import { emptyDraft, type LogEntry, type Recipe, type RecipeDraft } from './types'
+import { guessAisle, type AisleId } from './aisles'
+import { useSettings } from './settings'
+import { planWeekAdd, planWeekRemove } from './shopping'
+import { emptyDraft, type LogEntry, type Recipe, type RecipeDraft, type ShoppingItem, type ShoppingOp } from './types'
 
 export type AuthState = 'loading' | 'signedOut' | 'denied' | 'ready'
+/** État de lecture de la liste de courses : « denied » = règles Firestore pas encore mises à jour. */
+export type ShoppingStatus = 'ok' | 'denied' | 'error'
 
 export interface Store {
   mode: 'firebase' | 'demo'
@@ -22,6 +27,8 @@ export interface Store {
   recipes: Recipe[]
   loaded: boolean
   error: string
+  shopping: ShoppingItem[]
+  shoppingStatus: ShoppingStatus
   signIn(): Promise<string>
   signOut(): Promise<void>
   create(draft: Partial<RecipeDraft> & { name: string }): Promise<string>
@@ -32,6 +39,15 @@ export interface Store {
   patchMany(items: { id: string; patch: Partial<RecipeData> }[]): Promise<void>
   logMade(id: string, entry: LogEntry): Promise<void>
   removeLog(id: string, index: number): Promise<void>
+  /** Choisit des plats pour la semaine et ajoute leurs ingrédients à la liste de courses. */
+  addToWeek(items: { id: string; weekAt?: number }[]): Promise<void>
+  /** Retire des plats de la semaine et leurs lignes non cochées de la liste de courses. */
+  removeFromWeek(ids: string[]): Promise<void>
+  addShoppingItem(text: string, aisle?: AisleId): Promise<void>
+  setShoppingChecked(id: string, checked: boolean): Promise<void>
+  setShoppingAisle(id: string, aisle: AisleId): Promise<void>
+  removeShoppingItem(id: string): Promise<void>
+  clearCheckedShopping(): Promise<void>
 }
 
 const StoreContext = createContext<Store | null>(null)
@@ -64,17 +80,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
+  const [shopping, setShopping] = useState<ShoppingItem[]>([])
+  const [shoppingStatus, setShoppingStatus] = useState<ShoppingStatus>('ok')
+  const { settings } = useSettings()
   const ref = useRef<Recipe[]>([])
   ref.current = recipes
+  const shoppingRef = useRef<ShoppingItem[]>([])
+  shoppingRef.current = shopping
 
   useEffect(() => {
     let unsub: (() => void) | null = null
+    let unsubShopping: (() => void) | null = null
     const off = backend.onAuth((user) => {
       unsub?.()
       unsub = null
+      unsubShopping?.()
+      unsubShopping = null
       if (!user) {
         setEmail('')
         setRecipes([])
+        setShopping([])
         setLoaded(false)
         setAuth('signedOut')
         return
@@ -93,10 +118,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           else setError('Impossible de lire les recettes pour le moment.')
         },
       )
+      // Lecture à part : si les règles Firestore n'ont pas encore la liste de courses, les recettes restent accessibles.
+      unsubShopping = backend.subscribeShopping(
+        (list) => {
+          setShopping(list)
+          setShoppingStatus('ok')
+        },
+        (e) => setShoppingStatus(e.code === 'permission-denied' ? 'denied' : 'error'),
+      )
     })
     return () => {
       off()
       unsub?.()
+      unsubShopping?.()
     }
   }, [backend])
 
@@ -176,6 +210,84 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [patch],
   )
 
+  const runShopping = useCallback(
+    async (ops: ShoppingOp[]) => {
+      if (ops.length) await backend.shoppingBatch(ops)
+    },
+    [backend],
+  )
+
+  const addToWeek = useCallback(
+    async (items: { id: string; weekAt?: number }[]) => {
+      const now = Date.now()
+      const ops: ShoppingOp[] = []
+      for (const it of items) {
+        const r = ref.current.find((x) => x.id === it.id)
+        if (r) ops.push(...planWeekAdd(r, shoppingRef.current, settings.servings, () => backend.newId(), now))
+      }
+      // Les deux écritures sont indépendantes : l'échec de la liste ne doit pas empêcher de choisir le plat.
+      const results = await Promise.allSettled([
+        patchMany(items.map((it) => ({ id: it.id, patch: { weekAt: it.weekAt ?? now } }))),
+        runShopping(ops),
+      ])
+      const failed = results.find((r) => r.status === 'rejected')
+      if (failed) throw (failed as PromiseRejectedResult).reason
+    },
+    [backend, patchMany, runShopping, settings.servings],
+  )
+
+  const removeFromWeek = useCallback(
+    async (ids: string[]) => {
+      const ops = ids.flatMap((id) => planWeekRemove(id, shoppingRef.current))
+      const results = await Promise.allSettled([
+        patchMany(ids.map((id) => ({ id, patch: { weekAt: 0 } }))),
+        runShopping(ops),
+      ])
+      const failed = results.find((r) => r.status === 'rejected')
+      if (failed) throw (failed as PromiseRejectedResult).reason
+    },
+    [patchMany, runShopping],
+  )
+
+  const addShoppingItem = useCallback(
+    async (text: string, aisle?: AisleId) => {
+      const clean = text.trim()
+      if (!clean) return
+      await runShopping([
+        {
+          op: 'set',
+          id: backend.newId(),
+          data: {
+            text: clean,
+            aisle: aisle ?? guessAisle(clean),
+            recipeId: '',
+            recipeName: '',
+            checked: false,
+            createdAt: Date.now(),
+          },
+        },
+      ])
+    },
+    [backend, runShopping],
+  )
+
+  const setShoppingChecked = useCallback(
+    (id: string, checked: boolean) => runShopping([{ op: 'merge', id, patch: { checked } }]),
+    [runShopping],
+  )
+
+  const setShoppingAisle = useCallback(
+    (id: string, aisle: AisleId) => runShopping([{ op: 'merge', id, patch: { aisle } }]),
+    [runShopping],
+  )
+
+  const removeShoppingItem = useCallback((id: string) => runShopping([{ op: 'delete', id }]), [runShopping])
+
+  const clearCheckedShopping = useCallback(
+    () => runShopping(shoppingRef.current.filter((i) => i.checked).map((i) => ({ op: 'delete', id: i.id }))),
+    [runShopping],
+  )
+
   const value = useMemo<Store>(
     () => ({
       mode: backend.mode,
@@ -184,6 +296,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       recipes,
       loaded,
       error,
+      shopping,
+      shoppingStatus,
       signIn,
       signOut,
       create,
@@ -194,8 +308,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       patchMany,
       logMade,
       removeLog,
+      addToWeek,
+      removeFromWeek,
+      addShoppingItem,
+      setShoppingChecked,
+      setShoppingAisle,
+      removeShoppingItem,
+      clearCheckedShopping,
     }),
-    [backend, auth, email, recipes, loaded, error, signIn, signOut, create, save, patch, remove, addMany, patchMany, logMade, removeLog],
+    [
+      backend, auth, email, recipes, loaded, error, shopping, shoppingStatus, signIn, signOut, create, save, patch, remove,
+      addMany, patchMany, logMade, removeLog, addToWeek, removeFromWeek, addShoppingItem, setShoppingChecked,
+      setShoppingAisle, removeShoppingItem, clearCheckedShopping,
+    ],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

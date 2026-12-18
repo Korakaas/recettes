@@ -10,6 +10,7 @@ Carnet de recettes à deux, sur téléphone : retrouver ce qu'on a déjà cuisin
    - Authentication → Settings → Authorized domains : ajouter **`korakaas.github.io`**.
    - Firestore Database : créer la base si ce n'est pas fait.
    - Firestore → Rules : coller le contenu de `firestore.rules` en remplaçant `EMAIL_1` et `EMAIL_2` par vos deux adresses Google, puis Publier.
+     (à refaire à chaque fois que `firestore.rules` change : la règle `shopping` est nécessaire à l'onglet Courses, qui n'enregistre rien sans elle).
 3. **Sur le téléphone** (Chrome Android) : ouvrir `https://korakaas.github.io/recettes/` → menu ⋮ → *Installer l'application*.
 4. **Clé Claude** : Réglages → coller la clé API (ou *Reprendre la clé de nikki-app*). Elle reste sur l'appareil.
 

@@ -36,7 +36,7 @@ function useWakeLock(on: boolean): void {
 }
 
 export function RecipeSheet({ id }: { id: string }) {
-  const { recipes, patch, remove, removeLog } = useStore()
+  const { recipes, patch, remove, removeLog, addToWeek, removeFromWeek } = useStore()
   const ui = useUi()
   const r = recipes.find((x) => x.id === id)
   const [servings, setServings] = useState<number | null>(null)
@@ -162,7 +162,8 @@ export function RecipeSheet({ id }: { id: string }) {
           className="btn ghost small week-btn"
           aria-pressed={r.weekAt > 0}
           onClick={() => {
-            patch(id, { weekAt: r.weekAt > 0 ? 0 : Date.now() }).catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
+            const run = r.weekAt > 0 ? removeFromWeek([id]) : addToWeek([{ id }])
+            run.catch(() => ui.toast('Enregistrement impossible. Réessaie.'))
           }}
         >
           {r.weekAt > 0 ? <IconWeekDone /> : <IconWeekAdd />} Cette semaine

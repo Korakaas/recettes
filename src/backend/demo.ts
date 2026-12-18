@@ -1,4 +1,4 @@
-import { normalizeRecipe, type Recipe } from '../types'
+import { normalizeRecipe, normalizeShopping, type Recipe, type ShoppingData, type ShoppingItem } from '../types'
 import { DEMO_RECIPES } from './demoData'
 import type { Backend, RecipeData } from './types'
 
@@ -7,6 +7,7 @@ import type { Backend, RecipeData } from './types'
  * Sert à essayer l'appli sans compte et à la tester.
  */
 const KEY = 'recettes-demo'
+const SHOPPING_KEY = 'recettes-demo-shopping'
 
 function load(): Map<string, RecipeData> {
   const map = new Map<string, RecipeData>()
@@ -27,9 +28,25 @@ function load(): Map<string, RecipeData> {
   return map
 }
 
+function loadShopping(): Map<string, ShoppingData> {
+  const map = new Map<string, ShoppingData>()
+  try {
+    const raw = localStorage.getItem(SHOPPING_KEY)
+    if (raw) {
+      const obj = JSON.parse(raw) as Record<string, ShoppingData>
+      for (const [id, data] of Object.entries(obj)) map.set(id, data)
+    }
+  } catch {
+    /* stockage indisponible : liste vide */
+  }
+  return map
+}
+
 export function createDemoBackend(): Backend {
   const store = load()
   const listeners = new Set<() => void>()
+  const shopping = loadShopping()
+  const shoppingListeners = new Set<() => void>()
   let counter = 0
 
   const persist = () => {
@@ -43,6 +60,16 @@ export function createDemoBackend(): Backend {
     persist()
     listeners.forEach((l) => l())
   }
+  const emitShopping = () => {
+    try {
+      localStorage.setItem(SHOPPING_KEY, JSON.stringify(Object.fromEntries(shopping)))
+    } catch {
+      /* ignoré */
+    }
+    shoppingListeners.forEach((l) => l())
+  }
+  const shoppingSnapshot = (): ShoppingItem[] =>
+    [...shopping.entries()].map(([id, data]) => normalizeShopping(id, data as unknown as Record<string, unknown>))
   const snapshot = (): Recipe[] =>
     [...store.entries()].map(([id, data]) => normalizeRecipe(id, data as unknown as Record<string, unknown>))
 
@@ -88,6 +115,22 @@ export function createDemoBackend(): Backend {
         if (cur) store.set(it.id, { ...cur, ...it.patch })
       }
       emit()
+    },
+    subscribeShopping(cb) {
+      const run = () => cb(shoppingSnapshot())
+      shoppingListeners.add(run)
+      window.setTimeout(run, 0)
+      return () => shoppingListeners.delete(run)
+    },
+    async shoppingBatch(ops) {
+      for (const o of ops) {
+        if (o.op === 'set') shopping.set(o.id, o.data)
+        else if (o.op === 'merge') {
+          const cur = shopping.get(o.id)
+          if (cur) shopping.set(o.id, { ...cur, ...o.patch })
+        } else shopping.delete(o.id)
+      }
+      emitShopping()
     },
   }
 }

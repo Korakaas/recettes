@@ -11,5 +11,9 @@ service cloud.firestore {
     match /recipes/{id} {
       allow read, write: if allowed();
     }
+    // La liste de courses de l'onglet « Courses ».
+    match /shopping/{id} {
+      allow read, write: if allowed();
+    }
   }
 }

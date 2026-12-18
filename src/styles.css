@@ -272,7 +272,7 @@ a {
   right: 0;
   bottom: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--card);
   border-top: 1px solid var(--line);
   padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
@@ -1290,6 +1290,75 @@ textarea.input {
 }
 .small-print {
   font-size: 13px;
+}
+
+/* ───── Courses ───── */
+.shop-add {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.shop-add .shop-aisle {
+  grid-column: 1;
+}
+.shop-add .btn {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: stretch;
+}
+.shop-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px dashed var(--line);
+}
+.shop-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+.shop-main input[type='checkbox'] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--basil);
+}
+.shop-text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shop-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.shop-item.done .shop-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+select.shop-aisle {
+  width: auto;
+  max-width: 140px;
+  min-height: 36px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+
+.shop-add select.shop-aisle {
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  font-size: 16px;
 }
 
 @media (min-width: 720px) {
