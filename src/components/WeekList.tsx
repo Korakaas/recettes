@@ -6,7 +6,7 @@ import { IconClose } from './Icons'
 
 /** Les plats choisis pour la semaine : le rond marque comme fait, la croix retire sans rien noter. */
 export function WeekList() {
-  const { recipes, patch, patchMany, logMade } = useStore()
+  const { recipes, patch, logMade, addToWeek, removeFromWeek } = useStore()
   const ui = useUi()
   const chosen = recipes.filter((r) => r.weekAt > 0).sort((a, b) => a.weekAt - b.weekAt)
   if (!chosen.length) return null
@@ -24,9 +24,9 @@ export function WeekList() {
   }
 
   function clear() {
-    const before = chosen.map((r) => ({ id: r.id, patch: { weekAt: r.weekAt } }))
-    patchMany(chosen.map((r) => ({ id: r.id, patch: { weekAt: 0 } }))).catch(failed)
-    ui.toast('Liste de la semaine vidée.', { label: 'Annuler', run: () => void patchMany(before).catch(failed) })
+    const before = chosen.map((r) => ({ id: r.id, weekAt: r.weekAt }))
+    removeFromWeek(chosen.map((r) => r.id)).catch(failed)
+    ui.toast('Liste de la semaine vidée.', { label: 'Annuler', run: () => void addToWeek(before).catch(failed) })
   }
 
   return (
@@ -50,7 +50,7 @@ export function WeekList() {
               type="button"
               className="icon-btn"
               aria-label={`Retirer ${r.name} de la semaine`}
-              onClick={() => void patch(r.id, { weekAt: 0 }).catch(failed)}
+              onClick={() => void removeFromWeek([r.id]).catch(failed)}
             >
               <IconClose />
             </button>
