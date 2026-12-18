@@ -29,7 +29,7 @@ function parseNum(s: string): number {
   return parseFloat(t.replace(',', '.'))
 }
 
-function formatNum(n: number): string {
+export function formatNum(n: number): string {
   if (n >= 10) return String(Math.round(n))
   const whole = Math.floor(n + 1e-9)
   const rest = n - whole
@@ -62,6 +62,17 @@ export function scaleLine(line: string, factor: number): string {
   const b = m[3] ? formatNum(parseNum(m[3]) * factor) : ''
   const joined = b ? `${a}–${b}` : a
   return `${m[1]}${joined}${line.slice(m[0].length)}`
+}
+
+/**
+ * Sépare la quantité écrite en début de ligne du reste. `qty` est null quand il n'y en a pas
+ * ou quand c'est une fourchette (« 2–3 ») : on ne sait pas l'additionner.
+ */
+export function parseLead(line: string): { qty: number | null; range: boolean; rest: string } {
+  const m = line.match(LEAD)
+  if (!m) return { qty: null, range: false, rest: line.trim() }
+  if (m[3]) return { qty: null, range: true, rest: line.trim() }
+  return { qty: parseNum(m[2]), range: false, rest: line.slice(m[0].length).trim() }
 }
 
 export function splitLines(text: string): string[] {
