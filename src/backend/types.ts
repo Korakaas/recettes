@@ -1,4 +1,4 @@
-import type { Recipe } from '../types'
+import type { Recipe, ShoppingItem, ShoppingOp } from '../types'
 
 export interface AuthUser {
   email: string
@@ -24,4 +24,7 @@ export interface Backend {
   remove(id: string): Promise<void>
   batchSet(items: { id: string; data: RecipeData }[]): Promise<void>
   batchMerge(items: { id: string; patch: Partial<RecipeData> }[]): Promise<void>
+  /** La liste de courses est lue à part : un refus des règles ne doit pas bloquer les recettes. */
+  subscribeShopping(cb: (items: ShoppingItem[]) => void, onError: (e: BackendError) => void): () => void
+  shoppingBatch(ops: ShoppingOp[]): Promise<void>
 }
