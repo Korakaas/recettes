@@ -13,7 +13,7 @@ export const IDEA_KINDS: { id: IdeaKind; label: string }[] = [
 ]
 
 function inPool(r: Recipe, which: IdeaKind): boolean {
-  if (r.toTry) return false
+  if (r.toTry || r.weekAt > 0) return false
   switch (which) {
     case 'plat':
       return r.kind === 'plat' || r.kind === ''
