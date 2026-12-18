@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { AISLES, guessAisle, type AisleId } from '../aisles'
 import { IconClose } from '../components/Icons'
-import { groupByAisle } from '../shopping'
+import { groupByAisle, mergeShopping } from '../shopping'
 import { useStore } from '../store'
 import { useUi } from '../ui'
 
@@ -23,7 +23,7 @@ export function Shopping() {
   const aisle = picked || guessAisle(text)
 
   const failed = () => ui.toast('Enregistrement impossible. Réessaie.')
-  const groups = groupByAisle(shopping)
+  const groups = groupByAisle(shopping).map((g) => ({ aisle: g.aisle, rows: mergeShopping(g.items) }))
   const checkedCount = shopping.filter((i) => i.checked).length
 
   function add(e: FormEvent) {
@@ -80,14 +80,14 @@ export function Shopping() {
           <section key={g.aisle.id} className="block" aria-label={g.aisle.label}>
             <h2 className="block-title">{g.aisle.label}</h2>
             <ul className="shop-list">
-              {g.items.map((i) => (
-                <li key={i.id} className={`shop-item${i.checked ? ' done' : ''}`}>
+              {g.rows.map((i) => (
+                <li key={i.key} className={`shop-item${i.checked ? ' done' : ''}`}>
                   <label className="shop-main">
                     <input
                       type="checkbox"
                       checked={i.checked}
                       aria-label={i.text}
-                      onChange={(e) => void setShoppingChecked(i.id, e.target.checked).catch(failed)}
+                      onChange={(e) => void Promise.all(i.ids.map((id) => setShoppingChecked(id, e.target.checked))).catch(failed)}
                     />
                     <span className="shop-text">
                       {i.text}
@@ -98,7 +98,7 @@ export function Shopping() {
                     className="shop-aisle"
                     aria-label={`Rayon de ${i.text}`}
                     value={i.aisle}
-                    onChange={(e) => void setShoppingAisle(i.id, e.target.value as AisleId).catch(failed)}
+                    onChange={(e) => void Promise.all(i.ids.map((id) => setShoppingAisle(id, e.target.value as AisleId))).catch(failed)}
                   >
                     {AISLES.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -110,7 +110,7 @@ export function Shopping() {
                     type="button"
                     className="icon-btn"
                     aria-label={`Supprimer ${i.text}`}
-                    onClick={() => void removeShoppingItem(i.id).catch(failed)}
+                    onClick={() => void Promise.all(i.ids.map((id) => removeShoppingItem(id))).catch(failed)}
                   >
                     <IconClose />
                   </button>

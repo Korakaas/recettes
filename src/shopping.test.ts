@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupByAisle, planWeekAdd, planWeekRemove } from './shopping'
+import { groupByAisle, mergeShopping, planWeekAdd, planWeekRemove } from './shopping'
 import { normalizeRecipe, normalizeShopping, type ShoppingItem } from './types'
 
 let n = 0
@@ -106,5 +106,48 @@ describe('groupByAisle', () => {
     expect(groups.map((g) => g.aisle.id)).toEqual(['legumes', 'frais'])
     expect(groups[0].aisle.label).toBe('Fruits et légumes')
     expect(groups[0].items.map((i) => i.id)).toEqual(['l2', 'l5', 'lc'])
+  })
+})
+
+describe('mergeShopping', () => {
+  const texts = (items: ShoppingItem[]) => mergeShopping(items).map((r) => r.text)
+
+  it('additionne les mêmes ingrédients venus de recettes différentes', () => {
+    const rows = mergeShopping([
+      item({ id: 'a', text: '3 gousses d’ail', recipeName: 'Poulet' }),
+      item({ id: 'b', text: '2 gousses d’ail', recipeName: 'Pâtes' }),
+      item({ id: 'c', text: '2 oignons', recipeName: 'Poulet' }),
+      item({ id: 'd', text: '1 oignon', recipeName: 'Pâtes' }),
+    ])
+    expect(rows.map((r) => r.text)).toEqual(['5 gousses d’ail', '3 oignons'])
+    expect(rows[0].ids).toEqual(['a', 'b'])
+    expect(rows[0].recipeName).toBe('Poulet, Pâtes')
+  })
+
+  it('convertit les g/kg et les ml/cl/l avant d’additionner', () => {
+    expect(texts([item({ text: '600 g de farine' }), item({ text: '0,5 kg de farine' })])).toEqual(['1,1 kg de farine'])
+    expect(texts([item({ text: '250 ml de lait' }), item({ text: '2 dl de lait' })])).toEqual(['450 ml de lait'])
+  })
+
+  it('ne mélange pas des unités différentes, ni des ingrédients différents', () => {
+    expect(texts([item({ text: '2 oignons' }), item({ text: '200 g d’oignons' })])).toHaveLength(2)
+    expect(texts([item({ text: '1 cuillère à soupe de miel' }), item({ text: '1 cuillère à café de miel' })])).toHaveLength(2)
+    expect(texts([item({ text: '2 tomates' }), item({ text: '2 tomates cerises' })])).toHaveLength(2)
+  })
+
+  it('n’affiche qu’une fois une ligne sans quantité répétée, et laisse intactes les lignes seules', () => {
+    expect(texts([item({ text: 'sel, poivre' }), item({ text: 'Sel, poivre' }), item({ text: '1500 g de pommes de terre' })])).toEqual([
+      'sel, poivre',
+      '1500 g de pommes de terre',
+    ])
+  })
+
+  it('ne regroupe jamais une fourchette de quantités', () => {
+    expect(texts([item({ text: '2–3 courgettes' }), item({ text: '2–3 courgettes' })])).toHaveLength(2)
+  })
+
+  it('garde séparées les lignes cochées et non cochées', () => {
+    const rows = mergeShopping([item({ text: '2 œufs', checked: true }), item({ text: '2 œufs' })])
+    expect(rows.map((r) => r.checked)).toEqual([false, true])
   })
 })
