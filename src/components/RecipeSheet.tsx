@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { useUi } from '../ui'
 import { ago, formatDay, lastMade } from '../util'
 import { Stars } from './Bits'
-import { IconTimer, IconWeekAdd, IconWeekDone } from './Icons'
+import { IconCart, IconTimer, IconWeekAdd, IconWeekDone } from './Icons'
 import { Sheet } from './Sheet'
 
 /** Garde l'écran allumé tant que la fiche est en mode cuisine. */
@@ -36,7 +36,7 @@ function useWakeLock(on: boolean): void {
 }
 
 export function RecipeSheet({ id }: { id: string }) {
-  const { recipes, patch, remove, removeLog, addToWeek, removeFromWeek } = useStore()
+  const { recipes, shopping, patch, remove, removeLog, addToWeek, addIngredientsToShopping, removeFromWeek } = useStore()
   const ui = useUi()
   const r = recipes.find((x) => x.id === id)
   const [servings, setServings] = useState<number | null>(null)
@@ -63,6 +63,7 @@ export function RecipeSheet({ id }: { id: string }) {
   }
 
   const last = lastMade(r)
+  const inShopping = shopping.some((i) => i.recipeId === id && !i.checked)
   const factor = target / base
   const journal = r.journal.map((e, i) => ({ e, i })).reverse()
   const info = [
@@ -208,6 +209,18 @@ export function RecipeSheet({ id }: { id: string }) {
               </li>
             ))}
           </ul>
+          <button
+            type="button"
+            className="btn ghost small week-btn"
+            aria-pressed={inShopping}
+            onClick={() =>
+              addIngredientsToShopping(id, target)
+                .then(() => ui.toast(inShopping ? 'Liste de courses mise à jour.' : 'Ingrédients ajoutés à la liste de courses.'))
+                .catch(() => ui.toast('Ajout impossible. Réessaie.'))
+            }
+          >
+            <IconCart /> {inShopping ? 'Mettre à jour la liste de courses' : 'Ajouter à la liste de courses'}
+          </button>
         </section>
       ) : null}
 

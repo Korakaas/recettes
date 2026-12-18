@@ -41,6 +41,8 @@ export interface Store {
   removeLog(id: string, index: number): Promise<void>
   /** Choisit des plats pour la semaine et ajoute leurs ingrédients à la liste de courses. */
   addToWeek(items: { id: string; weekAt?: number }[]): Promise<void>
+  /** Ajoute (ou met à jour) les ingrédients d'une recette dans la liste de courses, sans la mettre dans la semaine. */
+  addIngredientsToShopping(id: string, servings: number): Promise<void>
   /** Retire des plats de la semaine et leurs lignes non cochées de la liste de courses. */
   removeFromWeek(ids: string[]): Promise<void>
   addShoppingItem(text: string, aisle?: AisleId): Promise<void>
@@ -236,6 +238,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [backend, patchMany, runShopping, settings.servings],
   )
 
+  const addIngredientsToShopping = useCallback(
+    async (id: string, servings: number) => {
+      const r = ref.current.find((x) => x.id === id)
+      if (!r) return
+      await runShopping(planWeekAdd(r, shoppingRef.current, servings, () => backend.newId(), Date.now()))
+    },
+    [backend, runShopping],
+  )
+
   const removeFromWeek = useCallback(
     async (ids: string[]) => {
       const ops = ids.flatMap((id) => planWeekRemove(id, shoppingRef.current))
@@ -309,6 +320,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       logMade,
       removeLog,
       addToWeek,
+      addIngredientsToShopping,
       removeFromWeek,
       addShoppingItem,
       setShoppingChecked,
@@ -318,7 +330,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       backend, auth, email, recipes, loaded, error, shopping, shoppingStatus, signIn, signOut, create, save, patch, remove,
-      addMany, patchMany, logMade, removeLog, addToWeek, removeFromWeek, addShoppingItem, setShoppingChecked,
+      addMany, patchMany, logMade, removeLog, addToWeek, addIngredientsToShopping, removeFromWeek, addShoppingItem, setShoppingChecked,
       setShoppingAisle, removeShoppingItem, clearCheckedShopping,
     ],
   )
