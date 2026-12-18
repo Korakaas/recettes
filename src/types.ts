@@ -1,3 +1,5 @@
+import { isAisleId, type AisleId } from './aisles'
+
 export type Season = 'printemps' | 'ete' | 'automne' | 'hiver' | 'toute'
 export type Kind = 'entree' | 'plat' | 'accompagnement' | 'dessert' | 'gateau' | 'pain' | 'apero'
 export type TimeBucket = 'rapide' | 'moyen' | 'long'
@@ -133,5 +135,39 @@ export function normalizeRecipe(id: string, raw: Record<string, unknown>): Recip
     weekAt: Number(raw.weekAt) || 0,
     createdAt: Number(raw.createdAt) || 0,
     updatedAt: Number(raw.updatedAt) || 0,
+  }
+}
+
+/** Une ligne de la liste de courses, partagée entre les deux comptes. */
+export interface ShoppingItem {
+  id: string
+  /** Ligne affichée, par exemple « 100 g de farine ». */
+  text: string
+  aisle: AisleId
+  /** Recette d'où vient la ligne ; vide pour un ajout à la main. */
+  recipeId: string
+  recipeName: string
+  checked: boolean
+  createdAt: number
+}
+
+export type ShoppingData = Omit<ShoppingItem, 'id'>
+
+/** Une écriture sur la liste de courses. */
+export type ShoppingOp =
+  | { op: 'set'; id: string; data: ShoppingData }
+  | { op: 'merge'; id: string; patch: Partial<ShoppingData> }
+  | { op: 'delete'; id: string }
+
+/** Reconstruit une ligne à partir d'un document lu (champs absents ou invalides tolérés). */
+export function normalizeShopping(id: string, raw: Record<string, unknown>): ShoppingItem {
+  return {
+    id,
+    text: str(raw.text).trim(),
+    aisle: isAisleId(raw.aisle) ? raw.aisle : 'autre',
+    recipeId: str(raw.recipeId),
+    recipeName: str(raw.recipeName),
+    checked: raw.checked === true,
+    createdAt: Number(raw.createdAt) || 0,
   }
 }
