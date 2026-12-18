@@ -94,3 +94,10 @@ export const IconWeekDone = () => (
     <path d="M5 6h14v14H5zM5 10.5h14M9 3.5V7M15 3.5V7M9 15.3l2.2 2.2 3.8-4" />
   </Svg>
 )
+export const IconCart = () => (
+  <Svg>
+    <path d="M3 4h2.5l2.2 10.2a1 1 0 001 .8h8.6a1 1 0 001-.76L20 8H6.3" />
+    <circle cx="9.5" cy="19" r="1.3" />
+    <circle cx="17" cy="19" r="1.3" />
+  </Svg>
+)
