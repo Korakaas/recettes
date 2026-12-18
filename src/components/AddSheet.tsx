@@ -10,6 +10,7 @@ import {
 import { classifyRecipes } from '../autoclass'
 import { KINDS, labelOf } from '../constants'
 import { describeSimilar, flagBatch, type Named } from '../duplicates'
+import { findExact, planUpdate, type UpdatePlan } from '../merge'
 import { useSettings } from '../settings'
 import { useStore } from '../store'
 import { emptyDraft, normalizeRecipe, type Recipe, type RecipeDraft } from '../types'
@@ -89,8 +90,17 @@ export function AddSheet() {
   const [toTry, setToTry] = useState(false)
   const [classify, setClassify] = useState(true)
   /** `similar[i]` : ce qui ressemble à la ligne i. Calculé à l'ouverture, pour ne pas bouger pendant l'ajout. */
-  const [preview, setPreview] = useState<{ drafts: Draft[]; similar: Named[][]; fromList: boolean } | null>(null)
+  const [preview, setPreview] = useState<{
+    drafts: Draft[]
+    similar: Named[][]
+    fromList: boolean
+    /** Import « déjà classées » : recettes du carnet que le lot complète (même nom). */
+    updates: UpdatePlan[]
+    /** Recettes du lot qui existent déjà et n'apportent rien. */
+    unchanged: number
+  } | null>(null)
   const [picked, setPicked] = useState<Record<number, boolean>>({})
+  const [pickedUp, setPickedUp] = useState<Record<number, boolean>>({})
 
   const hasKey = !!settings.apiKey
 
@@ -102,10 +112,11 @@ export function AddSheet() {
   }
 
   /** Liste à cocher avant l'ajout. Les recettes qui ressemblent à une autre sont décochées. */
-  function showPreview(drafts: Draft[], fromList = false) {
+  function showPreview(drafts: Draft[], fromList = false, updates: UpdatePlan[] = [], unchanged = 0) {
     const similar = flagBatch(drafts, store.recipes)
-    setPreview({ drafts, similar, fromList })
+    setPreview({ drafts, similar, fromList, updates, unchanged })
     setPicked(Object.fromEntries(drafts.map((_, i) => [i, !similar[i].length])))
+    setPickedUp(Object.fromEntries(updates.map((_, i) => [i, true])))
   }
 
   /** Une seule recette lue : on l'ouvre dans le formulaire pour la relire. Plusieurs : on les liste. */
@@ -177,7 +188,7 @@ export function AddSheet() {
     }, 'Claude lit la photo…')
   }
 
-  async function saveMany(drafts: Draft[], withClassify: boolean) {
+  async function saveMany(drafts: Draft[], withClassify: boolean, extra = '') {
     setError('')
     setBusy('Ajout en cours…')
     try {
@@ -204,7 +215,7 @@ export function AddSheet() {
       }
       ui.close()
       ui.toast(
-        `${ids.length} recette${ids.length > 1 ? 's ajoutées' : ' ajoutée'}.${note}`,
+        `${ids.length} recette${ids.length > 1 ? 's ajoutées' : ' ajoutée'}.${extra}${note}`,
       )
     } catch {
       setBusy('')
@@ -215,8 +226,24 @@ export function AddSheet() {
   function submitCoded() {
     setError('')
     try {
-      const drafts = parseCoded(codedText)
-      showPreview(drafts)
+      // Même nom qu'une recette du carnet : on la complète au lieu de l'ajouter une seconde fois.
+      const fresh: Draft[] = []
+      const updates: UpdatePlan[] = []
+      let unchanged = 0
+      for (const d of parseCoded(codedText)) {
+        const existing = findExact(d.name, store.recipes)
+        if (!existing) fresh.push(d)
+        else {
+          const plan = planUpdate(existing, d)
+          if (plan) updates.push(plan)
+          else unchanged++
+        }
+      }
+      if (!fresh.length && !updates.length) {
+        setError(`Rien à ajouter ni à compléter : ${unchanged} recette${unchanged > 1 ? 's sont déjà à jour' : ' est déjà à jour'}.`)
+        return
+      }
+      showPreview(fresh, false, updates, unchanged)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Lecture impossible.')
     }
@@ -224,6 +251,35 @@ export function AddSheet() {
 
   async function loadCodedFile(f: File | undefined) {
     if (f) setCodedText(await f.text())
+  }
+
+  /** Aperçu validé : complète les recettes cochées, puis ajoute les nouvelles cochées. */
+  async function confirmPreview() {
+    if (!preview) return
+    const newOnes = preview.drafts.filter((_, i) => picked[i])
+    const chosen = preview.updates.filter((_, i) => pickedUp[i])
+    const extra = chosen.length ? ` ${chosen.length} recette${chosen.length > 1 ? 's complétées' : ' complétée'}.` : ''
+    if (chosen.length) {
+      setError('')
+      setBusy('Mise à jour en cours…')
+      try {
+        await store.patchMany(chosen.map((u) => ({ id: u.id, patch: u.patch })))
+      } catch {
+        setBusy('')
+        setError('Mise à jour impossible. Vérifie ta connexion et réessaie.')
+        return
+      }
+    }
+    if (newOnes.length) {
+      await saveMany(
+        preview.fromList ? newOnes : newOnes.map((d) => ({ ...d, auto: !!d.kind })),
+        preview.fromList ? classify : false,
+        extra,
+      )
+    } else {
+      ui.close()
+      ui.toast(extra.trim())
+    }
   }
 
   const names = parseNames(listText)
@@ -236,14 +292,52 @@ export function AddSheet() {
 
   let body: ReactNode
   if (preview) {
-    const { drafts, similar, fromList } = preview
+    const { drafts, similar, updates, unchanged } = preview
     const selected = drafts.filter((_, i) => picked[i])
+    const selectedUp = updates.filter((_, i) => pickedUp[i])
     const flagged = similar.filter((s) => s.length).length
+    const parts = [
+      selected.length ? `Ajouter ${selected.length} recette${selected.length > 1 ? 's' : ''}` : '',
+      selectedUp.length ? `Compléter ${selectedUp.length} recette${selectedUp.length > 1 ? 's' : ''}` : '',
+    ].filter(Boolean)
     body = (
       <>
-        <p className="muted">
-          {drafts.length} recette{drafts.length > 1 ? 's' : ''} trouvée{drafts.length > 1 ? 's' : ''}. Décoche celles à ne pas garder.
-        </p>
+        {updates.length ? (
+          <>
+            <p className="muted">
+              {updates.length} recette{updates.length > 1 ? 's' : ''} du carnet {updates.length > 1 ? 'seront complétées' : 'sera complétée'}.
+              Seuls les champs vides sont remplis : rien de ce que tu as écrit n’est modifié.
+            </p>
+            <ul className="checklist big">
+              {updates.map((u, i) => (
+                <li key={u.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={!!pickedUp[i]}
+                      onChange={(e) => setPickedUp({ ...pickedUp, [i]: e.target.checked })}
+                    />
+                    <span>
+                      {u.name}
+                      <small className="muted"> · ajoute : {u.filled.join(', ')}</small>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {unchanged ? (
+          <p className="muted">
+            {unchanged} recette{unchanged > 1 ? 's' : ''} déjà à jour (rien à ajouter).
+          </p>
+        ) : null}
+        {drafts.length ? (
+          <p className="muted">
+            {updates.length ? 'Nouvelles recettes : ' : ''}
+            {drafts.length} recette{drafts.length > 1 ? 's' : ''} trouvée{drafts.length > 1 ? 's' : ''}. Décoche celles à ne pas garder.
+          </p>
+        ) : null}
         {flagged ? (
           <div className="notice plain">
             {flagged > 1
@@ -278,12 +372,10 @@ export function AddSheet() {
           <button
             type="button"
             className="btn"
-            disabled={!selected.length || !!busy}
-            onClick={() =>
-              fromList ? saveMany(selected, classify) : saveMany(selected.map((d) => ({ ...d, auto: !!d.kind })), false)
-            }
+            disabled={(!selected.length && !selectedUp.length) || !!busy}
+            onClick={() => void confirmPreview()}
           >
-            {busy || (selected.length ? `Ajouter ${selected.length} recette${selected.length > 1 ? 's' : ''}` : 'Ajouter')}
+            {busy || (parts.length ? parts.join(' et ') : 'Ajouter')}
           </button>
           <button type="button" className="btn ghost" onClick={() => setPreview(null)}>
             Retour
@@ -398,7 +490,7 @@ export function AddSheet() {
             <Field
               label="Recettes au format JSON"
               htmlFor="add-coded"
-              hint="Colle le bloc reçu (de « [ » à « ] »), ou choisis le fichier. Tu pourras décocher des recettes avant d’ajouter."
+              hint="Colle le bloc reçu (de « [ » à « ] »), ou choisis le fichier. Une recette qui a déjà le même nom dans le carnet est complétée (champs vides seulement), pas ajoutée en double. Tu pourras tout décocher avant de valider."
             >
               <textarea
                 id="add-coded"
