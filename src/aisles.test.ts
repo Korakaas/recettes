@@ -15,14 +15,34 @@ const CASES: [string, AisleId][] = [
   ['4 œufs', 'frais'],
   ['200 g de farine', 'epicerie'],
   ['2 boîtes de pois chiches', 'epicerie'],
-  ['400 ml de lait de coco', 'epicerie'],
+  ['400 ml de lait de coco', 'monde'],
   ['1 c. à soupe d’huile', 'epicerie'],
   ['sel, poivre', 'epicerie'],
   ['noix de muscade', 'epicerie'],
   ['1 baguette', 'boulangerie'],
   ['petits pois surgelés', 'surgeles'],
-  ['papier alu', 'autre'],
-  ['', 'autre'],
+  ['papier alu', 'maison'],
+  ['', 'epicerie'],
+  ['lait bio', 'bio'],
+  ['2 carottes bio', 'bio'],
+  ['petits pois bio surgelés', 'bio'],
+  ['sauce soja', 'monde'],
+  ['nouilles de riz', 'monde'],
+  ['riz basmati', 'monde'],
+  ['2 tortillas', 'monde'],
+  ['1 c. à soupe de curry', 'monde'],
+  ['pâte de curry', 'monde'],
+  ['lessive', 'maison'],
+  ['papier toilette', 'maison'],
+  ['liquide vaisselle', 'maison'],
+  ['éponges', 'maison'],
+  ['sacs poubelle', 'maison'],
+  ['papier cuisson', 'maison'],
+  ['riz', 'epicerie'],
+  ['sauce tomate', 'epicerie'],
+  ['biscuits', 'epicerie'],
+  ['truc inconnu', 'epicerie'],
+  ['1 morceau de gingembre', 'legumes'],
 ]
 
 describe('guessAisle', () => {
@@ -38,19 +58,22 @@ describe('guessAisle', () => {
 describe('AISLES', () => {
   it('liste les rayons dans l’ordre voulu, avec leurs libellés', () => {
     expect(AISLES.map((a) => `${a.id}:${a.label}`)).toEqual([
+      'maison:Maison',
+      'bio:Bio',
       'legumes:Fruits et légumes',
-      'viandes:Viandes et poissons',
-      'frais:Frais',
+      'monde:Produits du monde',
+      'boulangerie:Pain',
+      'viandes:Viande',
       'epicerie:Épicerie',
-      'boulangerie:Boulangerie',
-      'surgeles:Surgelés',
-      'autre:Autre',
+      'frais:Produits frais',
+      'surgeles:Produits surgelés',
     ])
   })
 
   it('isAisleId reconnaît les rayons et rien d’autre', () => {
     expect(isAisleId('frais')).toBe(true)
     expect(isAisleId('bogus')).toBe(false)
+    expect(isAisleId('autre')).toBe(false)
     expect(isAisleId(3)).toBe(false)
   })
 })

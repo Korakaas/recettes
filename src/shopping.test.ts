@@ -6,7 +6,7 @@ let n = 0
 const item = (extra: Partial<ShoppingItem> = {}): ShoppingItem => ({
   id: `i${++n}`,
   text: 'x',
-  aisle: 'autre',
+  aisle: 'epicerie',
   recipeId: '',
   recipeName: '',
   checked: false,
@@ -26,16 +26,20 @@ const ids = () => {
 }
 
 describe('normalizeShopping', () => {
-  it('nettoie le texte, remplace un rayon inconnu par « autre » et complète les champs absents', () => {
+  it('nettoie le texte, remplace un rayon inconnu par « epicerie » et complète les champs absents', () => {
     expect(normalizeShopping('a', { text: '  lait ', aisle: 'bogus' })).toEqual({
       id: 'a',
       text: 'lait',
-      aisle: 'autre',
+      aisle: 'epicerie',
       recipeId: '',
       recipeName: '',
       checked: false,
       createdAt: 0,
     })
+  })
+
+  it('lit l’ancien rayon « autre » comme « epicerie »', () => {
+    expect(normalizeShopping('a', { text: 'papier', aisle: 'autre' }).aisle).toBe('epicerie')
   })
 })
 
