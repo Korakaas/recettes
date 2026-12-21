@@ -42,18 +42,6 @@ export function planWeekRemove(recipeId: string, existing: ShoppingItem[]): Shop
   return ownLines(recipeId, existing).map((i) => ({ op: 'delete', id: i.id }))
 }
 
-/** Lignes rangées par rayon (dans l'ordre des rayons), sans rayon vide ; non cochées d'abord, puis par date d'ajout. */
-export function groupByAisle(
-  items: ShoppingItem[],
-): { aisle: { id: AisleId; label: string }; items: ShoppingItem[] }[] {
-  return AISLES.map((aisle) => ({
-    aisle,
-    items: items
-      .filter((i) => i.aisle === aisle.id)
-      .sort((a, b) => Number(a.checked) - Number(b.checked) || a.createdAt - b.createdAt),
-  })).filter((g) => g.items.length > 0)
-}
-
 /** Une ligne affichée : un ou plusieurs articles identiques, même venus de recettes différentes. */
 export interface ShoppingRow {
   key: string
@@ -175,4 +163,15 @@ export function mergeShopping(items: ShoppingItem[]): ShoppingRow[] {
     })
   }
   return rows.sort((a, b) => Number(a.checked) - Number(b.checked) || a.createdAt - b.createdAt)
+}
+
+const aisleRank = (id: AisleId) => AISLES.findIndex((a) => a.id === id)
+
+/**
+ * La liste telle qu'on la voit : « à acheter » et « coché », chacune rangée par rayon (dans l'ordre
+ * des rayons) puis par date d'ajout, avec les articles identiques fusionnés.
+ */
+export function splitShopping(items: ShoppingItem[]): { todo: ShoppingRow[]; done: ShoppingRow[] } {
+  const rows = mergeShopping(items).sort((a, b) => aisleRank(a.aisle) - aisleRank(b.aisle) || a.createdAt - b.createdAt)
+  return { todo: rows.filter((r) => !r.checked), done: rows.filter((r) => r.checked) }
 }

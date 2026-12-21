@@ -164,7 +164,7 @@ export function normalizeShopping(id: string, raw: Record<string, unknown>): Sho
   return {
     id,
     text: str(raw.text).trim(),
-    aisle: isAisleId(raw.aisle) ? raw.aisle : 'autre',
+    aisle: isAisleId(raw.aisle) ? raw.aisle : 'epicerie',
     recipeId: str(raw.recipeId),
     recipeName: str(raw.recipeName),
     checked: raw.checked === true,

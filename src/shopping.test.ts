@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { groupByAisle, mergeShopping, planWeekAdd, planWeekRemove } from './shopping'
+import { mergeShopping, planWeekAdd, planWeekRemove, splitShopping } from './shopping'
 import { normalizeRecipe, normalizeShopping, type ShoppingItem } from './types'
 
 let n = 0
 const item = (extra: Partial<ShoppingItem> = {}): ShoppingItem => ({
   id: `i${++n}`,
   text: 'x',
-  aisle: 'autre',
+  aisle: 'epicerie',
   recipeId: '',
   recipeName: '',
   checked: false,
@@ -26,16 +26,20 @@ const ids = () => {
 }
 
 describe('normalizeShopping', () => {
-  it('nettoie le texte, remplace un rayon inconnu par « autre » et complète les champs absents', () => {
+  it('nettoie le texte, remplace un rayon inconnu par « epicerie » et complète les champs absents', () => {
     expect(normalizeShopping('a', { text: '  lait ', aisle: 'bogus' })).toEqual({
       id: 'a',
       text: 'lait',
-      aisle: 'autre',
+      aisle: 'epicerie',
       recipeId: '',
       recipeName: '',
       checked: false,
       createdAt: 0,
     })
+  })
+
+  it('lit l’ancien rayon « autre » comme « epicerie »', () => {
+    expect(normalizeShopping('a', { text: 'papier', aisle: 'autre' }).aisle).toBe('epicerie')
   })
 })
 
@@ -94,21 +98,43 @@ describe('planWeekRemove', () => {
   })
 })
 
-describe('groupByAisle', () => {
-  it('range par rayon dans l’ordre voulu, sans rayons vides, non cochées d’abord', () => {
+describe('splitShopping', () => {
+  it('range « à acheter » par rayon puis par date, et « coché » dans le même ordre', () => {
     const items = [
-      item({ id: 'f', aisle: 'frais', createdAt: 3 }),
-      item({ id: 'l5', aisle: 'legumes', createdAt: 5 }),
-      item({ id: 'lc', aisle: 'legumes', createdAt: 1, checked: true }),
-      item({ id: 'l2', aisle: 'legumes', createdAt: 2 }),
+      item({ id: 'f', aisle: 'frais', createdAt: 3, text: 'yaourts' }),
+      item({ id: 'l5', aisle: 'legumes', createdAt: 5, text: 'poireaux' }),
+      item({ id: 'l2', aisle: 'legumes', createdAt: 2, text: 'carottes' }),
+      item({ id: 'cf', aisle: 'frais', createdAt: 1, checked: true, text: 'beurre' }),
+      item({ id: 'cl', aisle: 'legumes', createdAt: 9, checked: true, text: 'pommes' }),
     ]
-    const groups = groupByAisle(items)
-    expect(groups.map((g) => g.aisle.id)).toEqual(['legumes', 'frais'])
-    expect(groups[0].aisle.label).toBe('Fruits et légumes')
-    expect(groups[0].items.map((i) => i.id)).toEqual(['l2', 'l5', 'lc'])
+    const { todo, done } = splitShopping(items)
+    expect(todo.map((r) => r.ids[0])).toEqual(['l2', 'l5', 'f'])
+    expect(done.map((r) => r.ids[0])).toEqual(['cl', 'cf'])
+  })
+
+  it('met les rayons de Kora dans son ordre', () => {
+    const order = ['surgeles', 'frais', 'epicerie', 'viandes', 'boulangerie', 'monde', 'legumes', 'bio', 'maison'] as const
+    const items = order.map((aisle, i) => item({ id: aisle, aisle, text: `article ${i}`, createdAt: i }))
+    expect(splitShopping(items).todo.map((r) => r.aisle)).toEqual([...order].reverse())
+  })
+
+  it('fusionne les lignes identiques en une seule, avec tous leurs ids', () => {
+    const items = [
+      item({ id: 'a', aisle: 'legumes', text: '2 oignons', createdAt: 1 }),
+      item({ id: 'b', aisle: 'legumes', text: '2 oignons', createdAt: 2 }),
+    ]
+    const { todo } = splitShopping(items)
+    expect(todo).toHaveLength(1)
+    expect(todo[0].ids).toEqual(['a', 'b'])
+  })
+
+  it('renvoie des listes vides pour une liste vide, et rien à acheter quand tout est coché', () => {
+    expect(splitShopping([])).toEqual({ todo: [], done: [] })
+    const all = splitShopping([item({ id: 'x', checked: true, text: 'sel' })])
+    expect(all.todo).toEqual([])
+    expect(all.done).toHaveLength(1)
   })
 })
-
 describe('mergeShopping', () => {
   const texts = (items: ShoppingItem[]) => mergeShopping(items).map((r) => r.text)
 

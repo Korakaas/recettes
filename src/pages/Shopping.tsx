@@ -1,46 +1,32 @@
 import { useState, type FormEvent } from 'react'
-import { AISLES, guessAisle, type AisleId } from '../aisles'
-import { IconClose } from '../components/Icons'
-import { groupByAisle, mergeShopping } from '../shopping'
+import { AisleDot } from '../components/AisleDot'
+import { IconAddCircle, IconMore, IconSearch } from '../components/Icons'
+import { splitShopping } from '../shopping'
 import { useStore } from '../store'
 import { useUi } from '../ui'
 
-/** La liste de courses : rangée par rayon, remplie par les plats de la semaine ou à la main. */
+/** La liste de courses : une barre d'ajout, les articles rangés par rayon, les cochés à part. */
 export function Shopping() {
-  const {
-    shopping,
-    shoppingStatus,
-    addShoppingItem,
-    setShoppingChecked,
-    setShoppingAisle,
-    removeShoppingItem,
-    clearCheckedShopping,
-  } = useStore()
+  const { shopping, shoppingStatus, addShoppingItem, setShoppingChecked, clearCheckedShopping } = useStore()
   const ui = useUi()
   const [text, setText] = useState('')
-  // Tant que le rayon n'a pas été touché, il suit ce qu'on tape.
-  const [picked, setPicked] = useState<AisleId | ''>('')
-  const aisle = picked || guessAisle(text)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const failed = () => ui.toast('Enregistrement impossible. Réessaie.')
-  const groups = groupByAisle(shopping).map((g) => ({ aisle: g.aisle, rows: mergeShopping(g.items) }))
-  const checkedCount = shopping.filter((i) => i.checked).length
+  const { todo, done } = splitShopping(shopping)
+
+  const setRow = (ids: string[], checked: boolean) =>
+    void Promise.all(ids.map((id) => setShoppingChecked(id, checked))).catch(failed)
 
   function add(e: FormEvent) {
     e.preventDefault()
     if (!text.trim()) return
-    addShoppingItem(text, aisle).catch(failed)
+    addShoppingItem(text).catch(failed)
     setText('')
-    setPicked('')
   }
 
   return (
     <div className="page">
-      <header className="ideas-head">
-        <h1 className="page-title">Courses</h1>
-        <p className="muted">Les ingrédients des plats de la semaine arrivent ici tout seuls.</p>
-      </header>
-
       {shoppingStatus === 'denied' ? (
         <p className="banner">
           La liste n’est pas encore autorisée dans Firebase : ajoute la règle « shopping » (voir le README), puis rouvre
@@ -50,81 +36,103 @@ export function Shopping() {
         <p className="banner">Impossible de lire la liste pour le moment.</p>
       ) : null}
 
-      <form className="shop-add" onSubmit={add}>
+      <form className="shop-bar" onSubmit={add}>
+        <IconSearch />
         <input
           type="text"
           className="input"
           value={text}
-          placeholder="Ajouter un article…"
+          placeholder="p. ex. 3 L de lait"
           aria-label="Article à ajouter"
+          enterKeyHint="done"
+          autoComplete="off"
           onChange={(e) => setText(e.target.value)}
         />
-        <select className="shop-aisle" aria-label="Rayon de l’article" value={aisle} onChange={(e) => setPicked(e.target.value as AisleId)}>
-          {AISLES.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.label}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className="btn" disabled={!text.trim()}>
-          Ajouter
-        </button>
       </form>
 
-      {groups.length === 0 ? (
+      {todo.length === 0 && done.length === 0 ? (
         <div className="empty">
-          <p>La liste est vide. Choisis des plats pour la semaine, ou ajoute un article à la main.</p>
+          <p>La liste est vide. Choisis des plats pour la semaine, ou ajoute un article.</p>
         </div>
-      ) : (
-        groups.map((g) => (
-          <section key={g.aisle.id} className="block" aria-label={g.aisle.label}>
-            <h2 className="block-title">{g.aisle.label}</h2>
-            <ul className="shop-list">
-              {g.rows.map((i) => (
-                <li key={i.key} className={`shop-item${i.checked ? ' done' : ''}`}>
-                  <label className="shop-main">
-                    <input
-                      type="checkbox"
-                      checked={i.checked}
-                      aria-label={i.text}
-                      onChange={(e) => void Promise.all(i.ids.map((id) => setShoppingChecked(id, e.target.checked))).catch(failed)}
-                    />
-                    <span className="shop-text">
-                      {i.text}
-                      {i.recipeName ? <small>{i.recipeName}</small> : null}
-                    </span>
-                  </label>
-                  <select
-                    className="shop-aisle"
-                    aria-label={`Rayon de ${i.text}`}
-                    value={i.aisle}
-                    onChange={(e) => void Promise.all(i.ids.map((id) => setShoppingAisle(id, e.target.value as AisleId))).catch(failed)}
-                  >
-                    {AISLES.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.label}
-                      </option>
-                    ))}
-                  </select>
+      ) : null}
+      {todo.length === 0 && done.length > 0 ? <p className="muted">Rien à acheter pour l’instant.</p> : null}
+
+      {todo.length > 0 ? (
+        <ul className="shop-list" aria-label="À acheter">
+          {todo.map((r) => (
+            <li key={r.key} className="shop-row todo">
+              <button
+                type="button"
+                className="shop-dot-btn"
+                aria-label={`Rayon de ${r.text}`}
+                onClick={() => ui.open({ t: 'shopitem', ids: r.ids, text: r.text })}
+              >
+                <AisleDot aisle={r.aisle} />
+              </button>
+              <label className="shop-tap">
+                <span className="shop-text">{r.text}</span>
+                <input type="checkbox" checked={false} onChange={() => setRow(r.ids, true)} />
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {done.length > 0 ? (
+        <section aria-label="Coché récemment">
+          <div className="shop-done-head">
+            <h2>coché récemment</h2>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Menu des articles cochés"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <IconMore />
+            </button>
+            {menuOpen ? (
+              <>
+                <button
+                  type="button"
+                  className="shop-menu-backdrop"
+                  tabIndex={-1}
+                  aria-label="Fermer le menu"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="shop-menu" role="menu">
                   <button
                     type="button"
-                    className="icon-btn"
-                    aria-label={`Supprimer ${i.text}`}
-                    onClick={() => void Promise.all(i.ids.map((id) => removeShoppingItem(id))).catch(failed)}
+                    role="menuitem"
+                    className="btn ghost"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      void clearCheckedShopping().catch(failed)
+                    }}
                   >
-                    <IconClose />
+                    Vider ce qui est coché ({done.reduce((n, r) => n + r.ids.length, 0)})
                   </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
-      )}
-
-      {checkedCount > 0 ? (
-        <button type="button" className="btn ghost more" onClick={() => void clearCheckedShopping().catch(failed)}>
-          Vider ce qui est coché ({checkedCount})
-        </button>
+                </div>
+              </>
+            ) : null}
+          </div>
+          <ul className="shop-list">
+            {done.map((r) => (
+              <li key={r.key} className="shop-row done">
+                <AisleDot aisle={r.aisle} muted />
+                <span className="shop-text">{r.text}</span>
+                <button
+                  type="button"
+                  className="shop-add-back"
+                  aria-label={`Remettre ${r.text} dans la liste`}
+                  onClick={() => setRow(r.ids, false)}
+                >
+                  <IconAddCircle />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </div>
   )

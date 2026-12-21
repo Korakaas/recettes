@@ -1,16 +1,27 @@
 import { norm } from './util'
 
-export type AisleId = 'legumes' | 'viandes' | 'frais' | 'epicerie' | 'boulangerie' | 'surgeles' | 'autre'
+export type AisleId =
+  | 'maison'
+  | 'bio'
+  | 'legumes'
+  | 'monde'
+  | 'boulangerie'
+  | 'viandes'
+  | 'epicerie'
+  | 'frais'
+  | 'surgeles'
 
-/** Les rayons, dans l'ordre où on les parcourt. */
+/** Les rayons, dans l'ordre où Kora les parcourt. Les ids ne changent pas : ils sont déjà écrits en base. */
 export const AISLES: { id: AisleId; label: string }[] = [
+  { id: 'maison', label: 'Maison' },
+  { id: 'bio', label: 'Bio' },
   { id: 'legumes', label: 'Fruits et légumes' },
-  { id: 'viandes', label: 'Viandes et poissons' },
-  { id: 'frais', label: 'Frais' },
+  { id: 'monde', label: 'Produits du monde' },
+  { id: 'boulangerie', label: 'Pain' },
+  { id: 'viandes', label: 'Viande' },
   { id: 'epicerie', label: 'Épicerie' },
-  { id: 'boulangerie', label: 'Boulangerie' },
-  { id: 'surgeles', label: 'Surgelés' },
-  { id: 'autre', label: 'Autre' },
+  { id: 'frais', label: 'Produits frais' },
+  { id: 'surgeles', label: 'Produits surgelés' },
 ]
 
 export function isAisleId(v: unknown): v is AisleId {
@@ -23,11 +34,27 @@ export function isAisleId(v: unknown): v is AisleId {
  * (« lait de coco », « petits pois surgelés ») passent avant les cas généraux.
  */
 const RULES: [AisleId, string[]][] = [
+  ['bio', ['bio\\b']],
   ['surgeles', ['surgele', 'glace', 'congele']],
   [
-    'epicerie',
-    ['lait de coco', 'creme de coco', 'pois chiche', 'beurre de cacahuete', 'lait de soja', 'lait d.amande', 'lait d.avoine'],
+    'monde',
+    [
+      'sauce soja', 'sauce piquante', 'nouille', 'riz basmati', 'riz thai', 'riz jasmin', 'riz a sushi', 'riz gluant',
+      'galette de riz', 'lait de coco', 'creme de coco', 'tortilla', 'wrap', 'curry', 'wasabi', 'miso', 'tahini',
+      'harissa', 'sriracha', 'nuoc', 'kimchi', 'houmous', 'falafel', 'garam', 'masala', 'tandoori', 'chipotle',
+      'guacamole', 'salsa', 'nacho', 'sesame',
+    ],
   ],
+  [
+    'maison',
+    [
+      'lessive', 'vaisselle', 'eponge', 'papier toilette', 'papier wc', 'essuie', 'sopalin', 'sacs? poubelle',
+      'poubelle', 'dentifrice', 'savon', 'shampoo?ing', 'gel douche', 'produit menager', 'nettoyant', 'javel',
+      'adoucissant', 'film alimentaire', 'papier alu', 'papier cuisson', 'papier sulfurise', 'aluminium', 'mouchoir',
+      'coton', 'deodorant',
+    ],
+  ],
+  ['epicerie', ['sauce', 'coulis', 'concentre', 'pois chiche', 'beurre de cacahuete', 'lait de soja', 'lait d.amande', 'lait d.avoine']],
   [
     'viandes',
     [
@@ -54,11 +81,11 @@ const RULES: [AisleId, string[]][] = [
       'fromage blanc', 'tofu', 'pate brisee', 'pate feuilletee', 'pate sablee', 'pate a pizza',
     ],
   ],
-  ['boulangerie', ['baguette', 'pains?\\b', 'brioche', 'croissant', 'tortilla', 'wrap', 'pita', 'naan', 'burger bun']],
+  ['boulangerie', ['baguette', 'pains?\\b', 'brioche', 'croissant', 'pita', 'naan', 'burger bun']],
   [
     'epicerie',
     [
-      'farine', 'sucre', 'sel\\b', 'poivre', 'epice', 'muscade', 'cannelle', 'curry', 'paprika', 'cumin', 'huile',
+      'farine', 'sucre', 'sel\\b', 'poivre', 'epice', 'muscade', 'cannelle', 'paprika', 'cumin', 'huile',
       'vinaigre', 'moutarde', 'sauce', 'concentre', 'coulis', 'bouillon', 'fond de', 'pates?\\b', 'spaghetti',
       'tagliatelle', 'penne', 'macaroni', 'riz\\b', 'semoule', 'boulgour', 'quinoa', 'lentille', 'pois', 'feve',
       'conserve', 'boite', 'noix', 'noisette', 'amande', 'cacahuete', 'pignon', 'chocolat', 'cacao', 'miel',
@@ -72,10 +99,10 @@ const COMPILED = RULES.map(
   ([id, words]) => [id, new RegExp(`(?:^|[^a-z])(?:${words.join('|')})`)] as [AisleId, RegExp],
 )
 
-/** Rayon probable d'une ligne de courses (« 40 cl de crème » → frais), « autre » si on ne sait pas. */
+/** Rayon probable d'une ligne de courses (« 40 cl de crème » → frais), l'épicerie si on ne sait pas. */
 export function guessAisle(text: string): AisleId {
   const t = norm(text)
-  if (!t) return 'autre'
+  if (!t) return 'epicerie'
   for (const [id, re] of COMPILED) if (re.test(t)) return id
-  return 'autre'
+  return 'epicerie'
 }

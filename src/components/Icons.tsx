@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import type { AisleId } from '../aisles'
 
 function Svg({ children, size = 22 }: { children: ReactNode; size?: number }) {
   return (
@@ -101,3 +102,81 @@ export const IconCart = () => (
     <circle cx="17" cy="19" r="1.3" />
   </Svg>
 )
+export const IconMore = () => (
+  <Svg>
+    <circle cx="12" cy="5.5" r="1.3" />
+    <circle cx="12" cy="12" r="1.3" />
+    <circle cx="12" cy="18.5" r="1.3" />
+  </Svg>
+)
+export const IconAddCircle = () => (
+  <Svg size={26}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M12 7.5v9M7.5 12h9" />
+  </Svg>
+)
+
+/** Une icône simple par rayon, pour la pastille de chaque article. */
+export const AISLE_ICONS: Record<AisleId, ReactElement> = {
+  maison: (
+    <Svg>
+      <path d="M4 11l8-7 8 7" />
+      <path d="M6 10v9.5h12V10" />
+      <path d="M10 19.5v-5h4v5" />
+    </Svg>
+  ),
+  bio: (
+    <Svg>
+      <path d="M5 19c0-8.5 5-13.5 14-14.5 0 9.5-5 14.5-14 14.5z" />
+      <path d="M5 19c3-4.2 6.2-7.2 10-9.5" />
+    </Svg>
+  ),
+  legumes: (
+    <Svg>
+      <circle cx="7.8" cy="16.5" r="3.3" />
+      <circle cx="16.5" cy="17" r="3.1" />
+      <path d="M7.8 13.2C8.4 9.5 10.4 6.2 13.5 4c.4 3.6 1.6 6.8 3 9.9" />
+      <path d="M13.5 4c1.8-.2 3.4.3 4.6 1.4" />
+    </Svg>
+  ),
+  monde: (
+    <Svg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17" />
+      <path d="M12 3.5c3.2 3.2 3.2 13.8 0 17M12 3.5c-3.2 3.2-3.2 13.8 0 17" />
+    </Svg>
+  ),
+  boulangerie: (
+    <Svg>
+      <path d="M4 17v-3c0-3.9 3.6-7 8-7s8 3.1 8 7v3z" />
+      <path d="M9 10.5l1.4 3M13.6 10.5l1.4 3" />
+    </Svg>
+  ),
+  viandes: (
+    <Svg>
+      <circle cx="14.5" cy="9.5" r="5.5" />
+      <path d="M10.6 13.4L6.8 17.2" />
+      <circle cx="5.4" cy="16.6" r="1.6" />
+      <circle cx="7.4" cy="18.7" r="1.6" />
+    </Svg>
+  ),
+  epicerie: (
+    <Svg>
+      <path d="M8.5 3.5h7v3h-7z" />
+      <path d="M7 6.5h10v13.5H7z" />
+      <path d="M7 11.5h10M7 15.5h10" />
+    </Svg>
+  ),
+  frais: (
+    <Svg>
+      <path d="M7.5 9.5l2-5.5h5l2 5.5V20h-9z" />
+      <path d="M7.5 9.5h9M10 14h4" />
+    </Svg>
+  ),
+  surgeles: (
+    <Svg>
+      <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5" />
+      <path d="M9.5 4.8L12 6.5l2.5-1.7M9.5 19.2l2.5-1.7 2.5 1.7" />
+    </Svg>
+  ),
+}
