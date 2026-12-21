@@ -10,7 +10,7 @@ La liste de courses existe déjà (voir `2026-12-18-courses-design.md`) mais ell
 
 - Une seule barre d'ajout en haut (texte libre, Entrée ajoute), avec un exemple en placeholder. Le rayon est deviné comme aujourd'hui.
 - Une pastille ronde colorée avec une icône par rayon, à gauche de chaque article.
-- Un appui sur la pastille ouvre un petit menu : changer de rayon, supprimer.
+- Un appui sur la pastille ouvre un petit écran : changer de rayon, supprimer.
 - Pas de titres de rayon : l'ordre des rayons et la couleur suffisent.
 - Case à cocher à droite. Un article coché descend dans la section « coché récemment », grisé, avec un bouton ⊕ pour le remettre dans la liste.
 - Menu ⋮ de cette section : « Vider ce qui est coché ».
@@ -64,7 +64,7 @@ coché récemment                       ⋮
 
 - Ordre : par rayon (ordre ci-dessus), puis date d'ajout. Les lignes identiques restent fusionnées (`mergeShopping`).
 - Barre d'ajout : un champ, pas de menu de rayon ni de bouton « Ajouter » ; Entrée ajoute, le rayon est deviné. L'article apparaît avec sa pastille : un appui dessus pour corriger.
-- Pastille : appui → petit menu (feuille du bas, comme les autres feuilles de l'appli) avec les neuf rayons et « Supprimer ».
+- Pastille : appui → petit écran par-dessus la page (le composant `Sheet`, comme les autres écrans de l'appli, fermé par le retour du téléphone) avec les neuf rayons et « Supprimer ».
 - Case à droite, assez grande pour le pouce. Cocher déplace la ligne dans « coché récemment » ; le ⊕ la décoche. Pas de limite de durée : la section affiche toutes les lignes cochées (le menu ⋮ les vide).
 - Le titre « Courses » et le texte d'aide actuel sont remplacés par un état vide court. Les bandeaux d'erreur Firebase restent.
 
