@@ -1359,16 +1359,25 @@ textarea.input {
   hyphens: auto;
   font-size: 18px;
 }
-.shop-check {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.shop-row.todo {
+  grid-template-columns: 40px minmax(0, 1fr);
 }
-.shop-check input {
+.shop-tap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  cursor: pointer;
+}
+.shop-tap .shop-text {
+  flex: 1;
+  min-width: 0;
+}
+.shop-tap input {
+  flex: none;
   width: 28px;
   height: 28px;
-  margin: 0;
+  margin: 0 8px 0 0;
   accent-color: var(--basil);
 }
 .aisle-dot {

@@ -60,7 +60,7 @@ export function Shopping() {
       {todo.length > 0 ? (
         <ul className="shop-list" aria-label="À acheter">
           {todo.map((r) => (
-            <li key={r.key} className="shop-row">
+            <li key={r.key} className="shop-row todo">
               <button
                 type="button"
                 className="shop-dot-btn"
@@ -69,14 +69,9 @@ export function Shopping() {
               >
                 <AisleDot aisle={r.aisle} />
               </button>
-              <span className="shop-text">{r.text}</span>
-              <label className="shop-check">
-                <input
-                  type="checkbox"
-                  checked={false}
-                  aria-label={r.text}
-                  onChange={() => setRow(r.ids, true)}
-                />
+              <label className="shop-tap">
+                <span className="shop-text">{r.text}</span>
+                <input type="checkbox" checked={false} onChange={() => setRow(r.ids, true)} />
               </label>
             </li>
           ))}
