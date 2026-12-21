@@ -6,6 +6,7 @@ import { Login } from './components/Login'
 import { LogSheet } from './components/LogSheet'
 import { RecipeSheet } from './components/RecipeSheet'
 import { SettingsSheet } from './components/SettingsSheet'
+import { ShopItemSheet } from './components/ShopItemSheet'
 import { TimerDock } from './components/TimerDock'
 import { Ideas } from './pages/Ideas'
 import { Library } from './pages/Library'
@@ -37,6 +38,8 @@ function renderOverlay(o: Overlay, i: number) {
       return <LogSheet key={`${i}-${o.id}`} id={o.id} />
     case 'settings':
       return <SettingsSheet key={i} />
+    case 'shopitem':
+      return <ShopItemSheet key={`${i}-${o.ids.join()}`} ids={o.ids} text={o.text} />
   }
 }
 

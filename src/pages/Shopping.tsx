@@ -61,7 +61,14 @@ export function Shopping() {
         <ul className="shop-list" aria-label="À acheter">
           {todo.map((r) => (
             <li key={r.key} className="shop-row">
-              <AisleDot aisle={r.aisle} />
+              <button
+                type="button"
+                className="shop-dot-btn"
+                aria-label={`Rayon de ${r.text}`}
+                onClick={() => ui.open({ t: 'shopitem', ids: r.ids, text: r.text })}
+              >
+                <AisleDot aisle={r.aisle} />
+              </button>
               <span className="shop-text">{r.text}</span>
               <label className="shop-check">
                 <input

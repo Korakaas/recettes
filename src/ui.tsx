@@ -17,6 +17,7 @@ export type Overlay =
   | { t: 'add' }
   | { t: 'log'; id: string }
   | { t: 'settings' }
+  | { t: 'shopitem'; ids: string[]; text: string }
 
 export interface ToastAction {
   label: string
